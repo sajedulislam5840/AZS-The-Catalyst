@@ -7,7 +7,7 @@ import { errorText, fmtDate, initials, STATUS_META, timeAgo } from "./format";
 import type { BulkRenewResult, Student, SubStatus } from "./types";
 import { Bar, btnAccent, btnGhost, btnPrimary, Card, inputClass, Modal, Skeleton, Spinner, StatusPill, useUi } from "./ui";
 
-type Filter = SubStatus | "ALL";
+export type Filter = SubStatus | "ALL" | "PAID" | "DUE";
 type Sort = "newest" | "name" | "days" | "progress";
 
 const PAGE = 40;
@@ -43,15 +43,18 @@ export default function StudentsTab({ students, loading, error, filter, onFilter
   const batches = useMemo(() => Array.from(new Set(students.map((s) => (s.batch_no || "General").trim() || "General"))).sort(), [students]);
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { ALL: students.length, active: 0, expiring: 0, expired: 0, pending: 0 };
+    const c: Record<Filter, number> = { ALL: students.length, PAID: 0, DUE: 0, active: 0, expiring: 0, expired: 0, pending: 0 };
     students.forEach((s) => (c[s.status] += 1));
+    c.PAID = c.active + c.expiring;
+    c.DUE = c.expired + c.pending;
     return c;
   }, [students]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = students.filter((s) => {
-      if (filter !== "ALL" && s.status !== filter) return false;
+      const paid = s.status === "active" || s.status === "expiring";
+      if (filter === "PAID" ? !paid : filter === "DUE" ? paid : filter !== "ALL" && s.status !== filter) return false;
       if (batch !== "ALL" && ((s.batch_no || "General").trim() || "General") !== batch) return false;
       if (!q) return true;
       return [s.full_name, s.email, s.school, s.grade_class].some((v) => (v || "").toLowerCase().includes(q));
@@ -126,7 +129,7 @@ export default function StudentsTab({ students, loading, error, filter, onFilter
     }
   };
 
-  const chips: Filter[] = ["ALL", "active", "expiring", "expired", "pending"];
+  const chips: Filter[] = ["ALL", "PAID", "DUE", "active", "expiring", "expired", "pending"];
 
   return (
     <div className="space-y-4">
@@ -160,7 +163,7 @@ export default function StudentsTab({ students, loading, error, filter, onFilter
                 filter === c ? "border-[#075985] bg-[#075985] text-white" : "border-[#D3E3EF] bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              {c === "ALL" ? "All" : STATUS_META[c].label} <span className={filter === c ? "text-sky-100" : "text-slate-400"}>{counts[c]}</span>
+              {c === "ALL" ? "All" : c === "PAID" ? "Paid" : c === "DUE" ? "Need to pay" : STATUS_META[c].label} <span className={filter === c ? "text-sky-100" : "text-slate-400"}>{counts[c]}</span>
             </button>
           ))}
         </div>

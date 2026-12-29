@@ -1,0 +1,1063 @@
+/* The management workspace is isolated from the student dashboard. */
+.az-admin {
+  --purple: #594bea;
+  --border: #e1e5ee;
+  --muted: #5e6b83;
+  --side: 230px;
+  min-height: 100dvh;
+  background: #f6f8fc;
+  color: #172441;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--purple);
+  font-size: 14px;
+}
+.az-admin ::selection {
+  background: #dcd9ff;
+}
+.az-admin :focus-visible {
+  outline: 3px solid #968cff;
+  outline-offset: 2px;
+}
+.az-admin button:not(:disabled),
+.az-admin select {
+  cursor: pointer;
+}
+.az-admin button {
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.az-admin .az-mobile {
+  display: none;
+}
+.az-side {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-right: 1px solid var(--border);
+  height: 100dvh;
+  overflow-y: auto;
+}
+aside.az-side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--side);
+  z-index: 35;
+}
+.az-work {
+  margin-left: var(--side);
+  min-width: 0;
+}
+.az-brand,
+.az-top {
+  height: 72px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  background: white;
+}
+.az-brand {
+  gap: 12px;
+  padding: 0 23px;
+}
+.az-brand > svg {
+  color: var(--purple);
+  transform: rotate(-12deg);
+}
+.az-brand b,
+.az-brand span {
+  display: block;
+}
+.az-brand b {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  line-height: 1.05;
+}
+.az-brand span {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.az-side nav {
+  padding: 0 14px;
+  flex: 1;
+}
+.az-side nav p {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.25px;
+  color: var(--muted);
+  margin: 30px 14px 10px;
+  font-weight: 600;
+}
+.az-side nav button,
+.az-logout {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #47546e;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  width: 100%;
+  margin-bottom: 4px;
+}
+.az-side nav svg {
+  width: 18px;
+  height: 18px;
+}
+.az-side nav button:hover,
+.az-logout:hover,
+.az-icon:hover,
+.az-search button:hover,
+.az-find:hover,
+.az-key button:hover {
+  background: #f2f4fa;
+  color: var(--purple);
+}
+.az-side nav button[aria-current] {
+  background: #eeedff;
+  color: #5242de;
+  font-weight: 650;
+}
+.az-logout {
+  margin: 22px 14px;
+  width: auto;
+}
+.az-compact {
+  --side: 76px;
+}
+.az-compact aside :is(.az-brand div, nav p, button span) {
+  display: none;
+}
+.az-compact aside nav {
+  margin-top: 22px;
+}
+.az-top {
+  gap: 14px;
+  padding: 0 28px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.az-find,
+.az-top .az-icon,
+.az-range {
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px #1b305408;
+  border-radius: 9px;
+  background: #fafbfd;
+}
+.az-find {
+  width: min(40%, 435px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  color: var(--muted);
+  height: 40px;
+  font-size: 13px;
+}
+.az-find kbd {
+  margin-left: auto;
+  background: white;
+  border: 1px solid var(--border);
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.az-tools,
+.az-account,
+.az-icon,
+.az-heading,
+.az-heading span,
+.az-search-field,
+.az-search > div > button {
+  display: flex;
+  align-items: center;
+}
+.az-tools {
+  gap: 10px;
+  margin-left: auto;
+}
+.az-icon {
+  justify-content: center;
+  flex-shrink: 0;
+  width: 39px;
+  height: 39px;
+  color: #485875;
+}
+.az-icon svg {
+  height: 18px;
+  width: 18px;
+}
+.az-tools i {
+  position: absolute;
+  background: #ee563e;
+  right: 8px;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid white;
+  border-radius: 50%;
+}
+.az-account {
+  margin-left: 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+  gap: 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.az-account b,
+.az-renew button > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 37px;
+  width: 37px;
+  background: #5b50db;
+  color: white;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.az-account small,
+.az-renew small,
+.az-renew b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.az-account small {
+  max-width: 160px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.az-content {
+  padding: 26px 28px 40px;
+  max-width: 1550px;
+  margin: auto;
+  min-height: calc(100dvh - 72px);
+}
+.az-heading {
+  justify-content: space-between;
+  margin-bottom: 21px;
+  gap: 6px;
+}
+.az-heading h1 {
+  font-weight: 680;
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  color: #13203c;
+}
+.az-heading span {
+  color: var(--muted);
+  gap: 8px;
+  font-size: 13px;
+}
+.az-overview {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.az-stats,
+.az-shortcuts,
+.az-pair {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.az-stats button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 20px 19px;
+  text-align: left;
+  background: linear-gradient(115deg, #5149de, #7753e9);
+  border-radius: 14px;
+  color: white;
+  font-weight: 550;
+  font-size: 14px;
+}
+.az-stats button:nth-child(2) {
+  background: linear-gradient(115deg, #008363, #00806c);
+}
+.az-stats button:nth-child(3) {
+  background: linear-gradient(115deg, #027999, #04758f);
+}
+.az-stats button:nth-child(4) {
+  background: linear-gradient(115deg, #cf4b18, #ce3d42);
+}
+.az-stats button:after,
+.az-stats button:before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: #ffffff12;
+  width: 110px;
+  height: 110px;
+  right: -38px;
+  top: -36px;
+}
+.az-stats button:after {
+  right: -19px;
+  top: auto;
+  bottom: -54px;
+}
+.az-stats svg {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  border-radius: 10px;
+  padding: 9px;
+  background: #ffffff26;
+  width: 38px;
+  height: 38px;
+}
+.az-stats b {
+  font-size: clamp(25px, 2.1vw, 34px);
+  line-height: 1.2;
+  letter-spacing: -0.7px;
+  display: block;
+  margin: 17px 0 6px;
+  overflow-wrap: anywhere;
+}
+.az-stats small,
+.az-shortcuts small {
+  font-size: 12px;
+  font-weight: 450;
+}
+.az-stats button:hover,
+.az-shortcuts button:hover {
+  box-shadow: 0 5px 16px #17244122;
+}
+.az-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.az-shortcuts > *,
+.az-content section.bg-white,
+.az-block {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-width: 0;
+  box-shadow: 0 1px 3px #192b5106;
+}
+.az-shortcuts > * {
+  display: flex;
+  text-align: left;
+  gap: 13px;
+  align-items: center;
+  padding: 16px 18px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.az-shortcuts svg:first-child {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #efedff;
+  color: #6456ed;
+  flex-shrink: 0;
+}
+.az-shortcuts > *:nth-child(2) svg:first-child {
+  background: #e0f8f4;
+  color: #00826c;
+}
+.az-shortcuts > *:nth-child(3) svg:first-child {
+  background: #ffefdf;
+  color: #cd570c;
+}
+.az-shortcuts svg:last-child {
+  margin-left: auto;
+  align-self: flex-start;
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+.az-shortcuts b {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.az-shortcuts small,
+.az-shortcuts span span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.az-pair {
+  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+  align-items: start;
+}
+.az-pair:first-of-type,
+.az-overview > .az-pair:nth-last-child(2) {
+  align-items: stretch;
+}
+.az-block,
+.az-pair section.bg-white {
+  padding: 20px 22px;
+  scroll-margin-top: 88px;
+}
+.az-content section h2 {
+  color: #182541;
+  text-transform: none;
+  letter-spacing: -0.25px;
+  font-size: 16px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.az-pair h2 svg {
+  width: 19px;
+  height: 19px;
+  color: var(--purple);
+}
+.az-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #5042d9;
+  min-height: 34px;
+}
+.az-link:hover {
+  text-decoration: underline;
+}
+.az-range {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 9px;
+}
+.az-caption,
+.az-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+.az-empty {
+  text-align: center;
+  padding: 56px 8px;
+}
+.az-plot {
+  height: 154px;
+  position: relative;
+  margin: 19px 18px 33px 31px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.az-plot > div {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #dfe5ef;
+}
+.az-plot > div span {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+.az-plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.az-plot button {
+  position: absolute;
+  transform: translateX(-50%);
+  height: 100%;
+  max-width: 60px;
+}
+.az-plot button span {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.az-plot i {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border: 2px solid #6456ed;
+  background: white;
+  border-radius: 50%;
+}
+.az-plot button:is(:hover, :focus) i {
+  background: #6456ed;
+  width: 13px;
+  height: 13px;
+}
+.az-distribution {
+  display: flex;
+  align-items: center;
+  gap: 6%;
+  min-height: 210px;
+}
+.az-ring {
+  width: 44%;
+  max-width: 192px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.az-ring button {
+  width: 75%;
+  height: 75%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: white;
+  border-radius: 50%;
+}
+.az-ring b {
+  font-size: 26px;
+}
+.az-key {
+  flex: 1;
+}
+.az-key button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 43px;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 13px;
+}
+.az-key b {
+  margin-left: auto;
+}
+.az-key i {
+  background: #6354ed;
+  border-radius: 3px;
+  width: 9px;
+  height: 9px;
+}
+.az-key small {
+  width: 34px;
+  text-align: right;
+}
+.az-distribution small,
+.az-renew small,
+.az-batch small,
+.az-batch span,
+.az-search small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.az-renew {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid #e9edf4;
+  padding: 11px 0;
+}
+.az-renew button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  text-align: left;
+  flex: 1;
+}
+.az-renew button > span {
+  background: #efedff;
+  color: #5446cc;
+}
+.az-renew:nth-child(odd) button > span {
+  background: #dcf7f5;
+  color: #087665;
+}
+.az-renew button > div {
+  min-width: 0;
+}
+.az-renew b {
+  font-weight: 600;
+}
+.az-batch {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 18px;
+}
+.az-batch strong {
+  overflow-wrap: anywhere;
+}
+.az-batch > div,
+.az-batch small {
+  grid-column: 1/-1;
+}
+.az-batch > div {
+  display: flex;
+  height: 9px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #edf0f5;
+}
+.az-admin dialog {
+  border: 0;
+  padding: 0;
+  background: white;
+  color: inherit;
+}
+.az-admin dialog::backdrop {
+  background: #18244666;
+}
+body:has(.az-admin dialog[open]) {
+  overflow: hidden;
+}
+.az-drawer {
+  margin: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(88vw, 295px);
+}
+.az-drawer[open] {
+  animation: az-enter 0.2s ease-out;
+}
+@keyframes az-enter {
+  from {
+    transform: translateX(-80%);
+  }
+}
+.az-search {
+  margin: 10dvh auto auto;
+  width: min(92%, 540px);
+  max-height: 78dvh;
+  border-radius: 15px;
+  box-shadow: 0 16px 55px #17244126;
+}
+.az-search-field,
+.az-search > div > button {
+  padding: 8px 18px;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  min-height: 48px;
+}
+.az-search-field {
+  position: sticky;
+  top: 0;
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+.az-search input {
+  min-width: 0;
+  flex: 1;
+  outline: none !important;
+}
+@media (max-width: 1240px) {
+  .az-admin:not(.az-compact) {
+    --side: 199px;
+  }
+  .az-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .az-content,
+  .az-top {
+    padding-inline: 19px;
+  }
+  .az-stats,
+  .az-shortcuts,
+  .az-pair {
+    gap: 12px;
+  }
+  .az-stats button {
+    padding: 16px 13px;
+    font-size: 13px;
+  }
+  .az-stats svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    right: 9px;
+    top: 10px;
+  }
+  .az-shortcuts > * {
+    padding: 14px;
+    gap: 9px;
+  }
+  .az-shortcuts span span {
+    font-size: 11px;
+  }
+  .az-block,
+  .az-pair section.bg-white {
+    padding: 16px;
+  }
+}
+@media (max-width: 1023px) {
+  .az-admin .az-desktop {
+    display: none;
+  }
+  .az-admin .az-mobile {
+    display: flex;
+  }
+  .az-work {
+    margin: 0;
+  }
+  .az-top {
+    height: 62px;
+    gap: 10px;
+  }
+  .az-content {
+    padding-top: 18px;
+  }
+  .az-heading {
+    margin-bottom: 16px;
+  }
+  .az-overview {
+    gap: 14px;
+  }
+  .az-top strong {
+    color: #5148d5;
+    font-size: 18px;
+  }
+}
+@media (max-width: 810px) {
+  .az-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .az-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .az-account div,
+  .az-find span,
+  .az-find kbd,
+  .az-shortcuts svg:last-child {
+    display: none;
+  }
+  .az-find {
+    margin-left: auto;
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+  .az-tools {
+    margin: 0;
+    gap: 7px;
+  }
+  .az-account {
+    padding-left: 0;
+    border: 0;
+    margin-left: 1px;
+  }
+  .az-distribution {
+    justify-content: center;
+    min-height: 170px;
+  }
+  .az-key {
+    max-width: 270px;
+  }
+  .az-shortcuts > * {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .az-shortcuts svg:first-child {
+    height: 31px;
+    width: 31px;
+    padding: 6px;
+  }
+}
+@media (max-width: 570px) {
+  .az-content,
+  .az-top {
+    padding-inline: 13px;
+  }
+  .az-top {
+    gap: 7px;
+  }
+  .az-heading h1 {
+    font-size: 21px;
+  }
+  .az-heading span {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .az-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .az-shortcuts > * {
+    flex-direction: row;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 13px;
+    border: none;
+    box-shadow: none;
+  }
+  .az-shortcuts > * + * {
+    border-top: 1px solid #edf0f5;
+    border-radius: 0;
+  }
+  .az-shortcuts svg:last-child {
+    display: block;
+    align-self: center;
+  }
+  .az-shortcuts b {
+    display: inline;
+    margin-left: 8px;
+    font-size: 12px;
+  }
+  .az-shortcuts small,
+  .az-shortcuts span span {
+    display: block;
+    font-size: 11px;
+  }
+
+  .az-stats {
+    gap: 10px;
+  }
+  .az-stats button {
+    padding: 14px 12px;
+  }
+  .az-stats small {
+    display: block;
+    font-size: 11px;
+    min-height: 17px;
+  }
+  .az-stats span {
+    font-size: 12px;
+  }
+  .az-stats svg {
+    width: 23px;
+    height: 23px;
+    padding: 4px;
+    top: 11px;
+    right: 7px;
+  }
+  .az-stats b {
+    font-size: 23px;
+    margin-top: 10px;
+  }
+  .az-block,
+  .az-pair section.bg-white {
+    padding: 14px;
+  }
+  .az-key button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .az-key small {
+    font-size: 11px;
+    width: 28px;
+  }
+  .az-distribution {
+    gap: 4%;
+  }
+  .az-content section h2 {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .az-renew > span {
+    display: none;
+  }
+  .az-renew {
+    gap: 6px;
+  }
+  .az-range {
+    padding: 7px 4px;
+  }
+  .az-plot {
+    height: 130px;
+  }
+  .az-pair section > div:first-child {
+    gap: 4px;
+  }
+  .az-icon,
+  .az-find {
+    height: 40px;
+    width: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .az-stats svg,
+  .az-account,
+  .az-pair h2 svg {
+    display: none;
+  }
+  .az-stats small {
+    font-size: 10px;
+  }
+  .az-ring {
+    width: 40%;
+  }
+  .az-ring b {
+    font-size: 21px;
+  }
+  .az-ring small {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .az-admin * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.az-ring button:hover {
+  background: #f6f5ff;
+}
+.az-admin .az-work main :is(.bg-\[\#075985\], .bg-\[\#0369A1\]) {
+  background-color: #5748dc;
+}
+.az-admin .az-work main :is(.text-\[\#075985\], .text-\[\#0369A1\]) {
+  color: #5142cf;
+}
+.az-admin .az-work main .border-\[\#D3E3EF\] {
+  border-color: #dde1eb;
+}
+.az-admin .az-work main .border-\[\#075985\] {
+  border-color: #594bea;
+}
+.az-admin .az-work main input::placeholder {
+  color: #68758d;
+}
+.az-admin dialog button:focus-visible {
+  outline-offset: -3px;
+}
+.az-content .az-ring button {
+  min-height: 0;
+}
+.az-content .az-plot button {
+  min-height: 0;
+}
+
+.az-admin .az-content li.bg-white {
+  box-shadow: 0 1px 2px #17244108;
+  border-color: var(--border);
+}
+.az-content[data-section="students"] li .bg-sky-100 {
+  background: #eeedff;
+}
+.az-content[data-section="students"] [role="tablist"] {
+  scrollbar-width: thin;
+  scrollbar-color: #d8dbea transparent;
+}
+.az-content[data-section="students"] li button:last-child.bg-\[\#CC310E\],
+.az-content:is([data-section="lectures"], [data-section="materials"], [data-section="notices"])
+  section
+  button.bg-\[\#CC310E\] {
+  background: #584adf;
+}
+.az-content[data-section="students"] li button:last-child.bg-\[\#CC310E\]:hover {
+  background: #4031c3;
+}
+.az-content :is(input, textarea, select) {
+  border-radius: 9px;
+}
+@media (min-width: 1024px) {
+  .az-content[data-section="students"] .fixed.bottom-0 {
+    left: var(--side);
+  }
+}
+@media (min-width: 850px) {
+  .az-content[data-section="students"] > div > section:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 33% auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .az-content[data-section="students"] > div > section:first-child > * {
+    margin: 0;
+    min-width: 0;
+  }
+  .az-content[data-section="students"] > div > section:first-child > [role="tablist"] {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .az-content[data-section="lectures"] > div > section:first-child {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+  }
+  .az-content[data-section="lectures"] > div > section:first-child > * {
+    margin: 0;
+  }
+  .az-content:is([data-section="students"], [data-section="lectures"], [data-section="materials"]) > div > ul > li {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+  .az-content:is([data-section="students"], [data-section="lectures"], [data-section="materials"])
+    > div
+    > ul
+    > li
+    > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .az-content:is([data-section="students"], [data-section="lectures"], [data-section="materials"])
+    > div
+    > ul
+    > li
+    > div:nth-child(n + 2) {
+    margin-top: 0;
+    min-width: 288px;
+  }
+  .az-content[data-section="lectures"] > div > ul > li > button {
+    margin: 0;
+    width: auto;
+    padding-inline: 18px;
+  }
+  .az-content[data-section="lectures"] > div > ul > li > div:last-child {
+    min-width: 220px;
+  }
+  .az-content[data-section="students"] > div > ul > li > div:first-child > div.flex-1 {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 40%);
+    gap: 2px 14px;
+  }
+  .az-content[data-section="students"] > div > ul > li > div:first-child > div.flex-1 > * {
+    min-width: 0;
+    margin: 0;
+  }
+  .az-content[data-section="students"] > div > ul > li > div:first-child > div.flex-1 > p:nth-child(2) {
+    grid-row: 2;
+  }
+}
+@media (max-width: 570px) {
+  .az-admin input,
+  .az-admin textarea {
+    font-size: 16px;
+  }
+  .az-top .az-icon,
+  .az-top .az-find {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .az-admin .az-link {
+    min-height: 40px;
+  }
+  .az-stats button {
+    min-height: 112px;
+  }
+  .az-key button {
+    min-height: 44px;
+  }
+  .az-shortcuts span span {
+    line-height: 1.5;
+  }
+}

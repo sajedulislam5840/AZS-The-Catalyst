@@ -1,4 +1,5 @@
 "use client";
+import { signOut } from "@/lib/api";
 
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -50,7 +51,7 @@ import {
 } from "@/lib/progress";
 import { TEACHER } from "@/lib/social";
 
-const ADMIN_EMAIL = "rabbi@edutrack.com";
+
 const VIEWS: View[] = ["dashboard", "lectures", "materials", "ai"];
 const GOAL_KEY = "azs_weekly_goal";
 const SEEN_KEY = "azs_notice_seen";
@@ -60,14 +61,14 @@ const SEEN_KEY = "azs_notice_seen";
 const noopSubscribe = () => () => {};
 
 function readSession() {
-  const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+  const token = localStorage.getItem("azs_session");
   if (!token) return null;
   const role = (localStorage.getItem("user_role") || "").toUpperCase();
   const email = (localStorage.getItem("user_email") || "").toLowerCase();
   return {
     role,
     email,
-    isAdmin: role === "ADMIN" || email === ADMIN_EMAIL,
+    isAdmin: role === "ADMIN",
     name: localStorage.getItem("user_name") || localStorage.getItem("student_name") || "Student",
     batch: localStorage.getItem("batch_no") || "General Batch",
   };
@@ -132,7 +133,7 @@ function DashboardContent() {
   const [serverProfile, setServerProfile] = useState<Partial<UserProfile>>({});
   const onProfile = useCallback(
     (d: Partial<UserProfile> & { is_admin?: boolean }) => {
-      if (d.is_admin || String(d.role).toUpperCase() === "ADMIN" || d.email === ADMIN_EMAIL) {
+      if (d.is_admin || String(d.role).toUpperCase() === "ADMIN") {
         router.replace("/admin");
         return;
       }
@@ -316,7 +317,7 @@ function DashboardContent() {
   const logout = async () => {
     await progress.flushNow();
     progress.halt();
-    localStorage.clear();
+    await signOut();
     router.replace("/login");
   };
 

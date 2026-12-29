@@ -2,14 +2,14 @@ import re
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from jose import JWTError, jwt
+from fastapi import APIRouter, Depends, HTTPException, status
+from app.core.access import get_current_user as get_current_student
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.auth import ALGORITHM, SECRET_KEY
+
 from app.core.database import get_db
 from app.models.progress import LectureNote, LectureProgress, StudyActivity, StudyPlan
 from app.models.user import User
@@ -22,33 +22,7 @@ MAX_SECONDS = 24 * 60 * 60
 MAX_IMPORT_ITEMS = 1000
 
 
-# ---------- auth ----------
-
-async def get_current_student(
-    authorization: Optional[str] = Header(None),
-    db: AsyncSession = Depends(get_db),
-) -> User:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication token required.")
-    token = authorization.split(" ", 1)[1].strip()
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token invalid or expired.")
-    email = payload.get("sub")
-    if not email:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token identity.")
-
-    res = await db.execute(select(User).where(func.lower(User.email) == str(email).strip().lower()))
-    user = res.scalar_one_or_none()
-    if user is None or user.is_active is False:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account not found.")
-    return user
-
-
-# ---------- schemas ----------
-
-class LectureProgressIn(BaseModel):
+class LectureProgressIn(BaseModel, extra="forbid"):
     completed: Optional[bool] = None
     position: Optional[int] = Field(default=None, ge=0)
     duration: Optional[int] = Field(default=None, ge=0)
@@ -64,7 +38,7 @@ class LectureProgressOut(BaseModel):
     updated_at: str
 
 
-class NoteIn(BaseModel):
+class NoteIn(BaseModel, extra="forbid"):
     content: str = Field(default="", max_length=20000)
     day: Optional[str] = Field(default=None, pattern=DAY_PATTERN)
 
@@ -74,7 +48,7 @@ class NoteOut(BaseModel):
     updated_at: str
 
 
-class PlanIn(BaseModel):
+class PlanIn(BaseModel, extra="forbid"):
     id: str = Field(min_length=1, max_length=64)
     date_key: str = Field(pattern=DAY_PATTERN)
     title: str = Field(min_length=1, max_length=200)
@@ -97,7 +71,7 @@ class ProgressOut(BaseModel):
     activity_days: List[str]
 
 
-class ImportIn(BaseModel):
+class ImportIn(BaseModel, extra="forbid"):
     watched: List[str] = Field(default_factory=list, max_length=MAX_IMPORT_ITEMS)
     notes: Dict[str, str] = Field(default_factory=dict)
     plans: List[PlanIn] = Field(default_factory=list, max_length=MAX_IMPORT_ITEMS)

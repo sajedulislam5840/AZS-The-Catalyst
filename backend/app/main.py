@@ -1,11 +1,12 @@
 import logging
-import os
-import urllib.parse
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, Response, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.responses import JSONResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import COOKIE, LOCAL, ORIGINS
+from app.core.access import require_subscriber
 from sqlalchemy import text
 
 from app.core.database import engine, Base
@@ -15,7 +16,6 @@ import app.models.chat
 import app.models.progress
 import app.models.billing
 from app.api.v1.auth import router as auth_router
-# Updated import from admin_academic.py
 from app.api.v1.admin_academic import router as admin_router
 from app.api.v1.academic import router as academic_router
 from app.api.v1.chat import router as chat_router
@@ -32,95 +32,84 @@ MATERIALS_DIR.mkdir(parents=True, exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-        migration_statements = [
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR;",
-            "ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS hashed_password VARCHAR;",
-            "ALTER TABLE users ALTER COLUMN hashed_password DROP NOT NULL;",
-            """
-            DO $$
-            BEGIN
-                UPDATE users SET password_hash = hashed_password WHERE password_hash IS NULL AND hashed_password IS NOT NULL;
-                UPDATE users SET hashed_password = password_hash WHERE hashed_password IS NULL AND password_hash IS NOT NULL;
-            END $$;
-            """,
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;",
-            "ALTER TABLE users ALTER COLUMN is_active DROP NOT NULL;",
-            "ALTER TABLE users ALTER COLUMN is_active SET DEFAULT TRUE;",
-            "UPDATE users SET is_active = TRUE WHERE is_active IS NULL;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR DEFAULT 'STUDENT';",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS school VARCHAR;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS grade_class VARCHAR;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS batch_no VARCHAR;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN DEFAULT FALSE;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_end_date TIMESTAMP WITHOUT TIME ZONE;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS current_session_token VARCHAR;",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP;",
-        ]
-
-        for query in migration_statements:
-            try:
-                await conn.execute(text(query))
-            except Exception:
-                pass
-
+    if engine.dialect.name == "sqlite":
+        if not LOCAL:
+            raise RuntimeError("SQLite is for local development only.")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    else:
+        async with engine.connect() as conn:
+            ready = await conn.scalar(text(
+                "SELECT NOT (rolsuper OR rolbypassrls) FROM pg_roles WHERE rolname = current_user"
+            ))
+            secured = await conn.scalar(text("""
+                SELECT count(*) FROM pg_class
+                WHERE relnamespace = 'public'::regnamespace AND relrowsecurity AND relforcerowsecurity
+                AND relowner <> current_user::regrole AND relname = ANY(:tables)
+            """), {"tables": list(Base.metadata.tables)})
+            if (not ready or secured != len(Base.metadata.tables)
+                    or await conn.scalar(text("SELECT version_num FROM alembic_version")) != "0001_security"):
+                raise RuntimeError("Apply migrations and use an unprivileged runtime database role.")
     yield
 
 
 app = FastAPI(
     title="EduTrack API",
+    openapi_url="/openapi.json" if LOCAL else None,
     description="Batch Management, 30-Day Paywall & AI Guide Platform",
     version="2.0.0",
     lifespan=lifespan,
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return JSONResponse(status_code=422, content={"detail": "Invalid request fields."})
+
+
 @app.middleware("http")
-async def custom_cors_middleware(request: Request, call_next):
-    if request.method == "OPTIONS":
-        response = Response(status_code=200)
+async def security(request: Request, call_next):
+    origin = request.headers.get("origin")
+    size = request.headers.get("content-length", "0")
+    if not size.isdecimal() or len(size) > 10 or int(size) > 4 * 1024 * 1024:
+        return JSONResponse({"detail": "Request too large."}, status_code=413)
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+        (origin and origin not in ORIGINS) or
+        (COOKIE in request.cookies and request.headers.get("x-azs-client") != "browser")
+    ):
+        response = JSONResponse({"detail": "Request denied."}, status_code=403)
     else:
         try:
             response = await call_next(request)
         except Exception:
-            # Details go to the server log only; callers must not see internals.
-            logging.getLogger("azs.api").exception("Unhandled error on %s %s", request.method, request.url.path)
-            response = JSONResponse(status_code=500, content={"detail": "Internal server error."})
-
-    response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
-    response.headers["Access-Control-Allow-Headers"] = "*"
-    response.headers["Access-Control-Expose-Headers"] = "*"
+            logging.getLogger("azs.api").error("Request failed: %s", request.method)
+            response = JSONResponse({"detail": "Internal server error."}, status_code=500)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if not LOCAL:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.url.path not in ("/docs", "/redoc"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
 
 
-# Decoded URL endpoint for Bangla Unicode and %20 PDF files
-@app.get("/static/materials/{filename:path}")
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                   allow_headers=["Content-Type", "Authorization", "X-AZS-Client"])
+
+
+@app.get("/static/materials/{filename}", dependencies=[Depends(require_subscriber)])
 async def serve_material_file(filename: str):
-    decoded_filename = urllib.parse.unquote(filename)
-    file_path = MATERIALS_DIR / decoded_filename
+    path = (MATERIALS_DIR / filename).resolve()
+    if (path.parent != MATERIALS_DIR.resolve() or path.suffix.lower() != ".pdf"
+            or not path.is_file() or path.stat().st_size > 25 * 1024 * 1024):
+        raise HTTPException(404, "Material unavailable.")
+    with path.open("rb") as pdf:
+        if pdf.read(5) != b"%PDF-":
+            raise HTTPException(404, "Material unavailable.")
+    return FileResponse(path, media_type="application/pdf", filename=filename)
 
-    if not file_path.exists():
-        alt_path = Path("static/materials") / decoded_filename
-        if alt_path.exists():
-            file_path = alt_path
-        else:
-            raise HTTPException(status_code=404, detail="File not found on server disk.")
-
-    return FileResponse(
-        path=file_path,
-        media_type="application/pdf",
-        filename=decoded_filename
-    )
-
-
-# General static files mount
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")

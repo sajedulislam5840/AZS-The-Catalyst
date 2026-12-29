@@ -18,12 +18,14 @@ from app.models.chat import ChatMessage, ChatSession
 from app.models.progress import LectureNote, LectureProgress, StudyActivity, StudyPlan
 from app.models.user import User
 from app.services import links
+from app.services.throttle import Throttle
 from app.services.student_progress import summarize_progress
 from app.services.subscription import RenewalError, renew_student, undo_payment
 
 router = APIRouter(prefix="/admin", tags=["Admin Instructor Operations"])
 
 # Every route below needs a real admin login. There is no fallback identity.
+RESET_LIMIT = Throttle(20, 600)
 verify_admin_token = require_admin
 
 
@@ -46,14 +48,14 @@ class StudentOut(BaseModel):
     last_active: Optional[str] = None
 
 
-class StudentUpdate(BaseModel):
+class StudentUpdate(BaseModel, extra="forbid"):
     full_name: Optional[str] = Field(default=None, max_length=120)
     school: Optional[str] = Field(default=None, max_length=160)
     grade_class: Optional[str] = Field(default=None, max_length=60)
     batch_no: Optional[str] = Field(default=None, max_length=60)
 
 
-class RenewIn(BaseModel):
+class RenewIn(BaseModel, extra="forbid"):
     days: int = Field(ge=1, le=366)
     amount: Optional[int] = Field(default=None, ge=0, le=10_000_000)  # taka received, optional
     note: Optional[str] = Field(default=None, max_length=200)
@@ -63,7 +65,7 @@ class BulkRenewIn(RenewIn):
     student_ids: List[str] = Field(min_length=1, max_length=300)
 
 
-class LectureCreate(BaseModel):
+class LectureCreate(BaseModel, extra="forbid"):
     lecture_no: int
     title: str = ""
     topic: str = ""
@@ -72,7 +74,7 @@ class LectureCreate(BaseModel):
     video_url: str
 
 
-class LectureUpdate(BaseModel):
+class LectureUpdate(BaseModel, extra="forbid"):
     lecture_no: Optional[int] = None
     title: Optional[str] = None
     topic: Optional[str] = None
@@ -81,31 +83,31 @@ class LectureUpdate(BaseModel):
     video_url: Optional[str] = None
 
 
-class SwapOrderPayload(BaseModel):
+class SwapOrderPayload(BaseModel, extra="forbid"):
     lecture_id_1: str
     lecture_id_2: str
 
 
-class NormalizeOrderPayload(BaseModel):
+class NormalizeOrderPayload(BaseModel, extra="forbid"):
     subject: str
     chapter: str
 
 
-class MaterialCreate(BaseModel):
+class MaterialCreate(BaseModel, extra="forbid"):
     title: str
     chapter: str
     subject: str
     file_url: str
 
 
-class MaterialUpdate(BaseModel):
+class MaterialUpdate(BaseModel, extra="forbid"):
     title: Optional[str] = None
     chapter: Optional[str] = None
     subject: Optional[str] = None
     file_url: Optional[str] = None
 
 
-class NoticeIn(BaseModel):
+class NoticeIn(BaseModel, extra="forbid"):
     content: str = Field(min_length=1, max_length=500)
 
 
@@ -502,7 +504,7 @@ async def mark_student_unpaid(student_id: str, admin: User = Depends(verify_admi
     student = await _get_student(db, student_id)
     student.is_approved = False
     student.subscription_end_date = None
-    student.current_session_token = None
+    student.current_session_token = secrets.token_hex(24)
     await db.commit()
     return {"message": f"Student {student.email} marked as Unpaid."}
 
@@ -511,11 +513,12 @@ async def mark_student_unpaid(student_id: str, admin: User = Depends(verify_admi
 async def reset_student_password(student_id: str, admin: User = Depends(verify_admin_token), db: AsyncSession = Depends(get_db)):
     """Give a student who forgot their password a new one. It is returned once and never stored in plain text."""
     student = await _get_student(db, student_id)
+    RESET_LIMIT.consume(str(admin.id))
     password = _temporary_password()
     hashed = get_password_hash(password)
     student.password_hash = hashed
     student.hashed_password = hashed  # legacy column, kept in step
-    student.current_session_token = None
+    student.current_session_token = secrets.token_hex(24)
     await db.commit()
     return {"message": "Password reset.", "email": student.email, "temporary_password": password}
 

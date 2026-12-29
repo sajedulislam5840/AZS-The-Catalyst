@@ -146,7 +146,7 @@ async def complete(
                 raise AIUnavailable(503, "AI টিউটরের API কী কাজ করছে না। অ্যাডমিনকে জানাও।")
             if resp.status_code == 429:
                 saw_rate_limit = True
-            log.warning("AI provider error (model=%s): HTTP %s %s", model, resp.status_code, resp.text[:300])
+            log.warning("AI provider error (model=%s): HTTP %s", model, resp.status_code)
 
     if saw_rate_limit:
         raise AIUnavailable(429, "AI টিউটর এখন খুব ব্যস্ত। এক মিনিট পর আবার চেষ্টা করো।")

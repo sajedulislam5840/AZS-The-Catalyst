@@ -1,4 +1,5 @@
 "use client";
+import { signOut } from "@/lib/api";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -81,7 +82,7 @@ function AdminShell() {
   const [paymentsKey, setPaymentsKey] = useState(0);
 
   useEffect(() => {
-    const token = localStorage.getItem("token") || localStorage.getItem("access_token");
+    const token = localStorage.getItem("azs_session");
     if (!token) {
       router.replace("/login");
       return;
@@ -89,7 +90,7 @@ function AdminShell() {
     const role = (localStorage.getItem("user_role") || "").toUpperCase();
     const mail = (localStorage.getItem("user_email") || "").toLowerCase();
     // Only a convenience: the API checks admin rights on every request regardless of this.
-    if (!role.endsWith("ADMIN") && mail !== "rabbi@edutrack.com") {
+    if (role !== "ADMIN") {
       router.replace("/dashboard");
       return;
     }
@@ -129,8 +130,8 @@ function AdminShell() {
     setRefreshing(false);
   };
 
-  const logout = () => {
-    localStorage.clear();
+  const logout = async () => {
+    await signOut();
     router.replace("/login");
   };
 

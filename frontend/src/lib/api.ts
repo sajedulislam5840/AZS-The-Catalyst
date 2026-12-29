@@ -1,35 +1,20 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL:
-        process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') ||
-        'https://edutrack-backend-qjxg.onrender.com',
-    timeout: 60000, // ৬০ সেকেন্ড পর্যন্ত বাফার দেবে
-    headers: {
-        'Content-Type': 'application/json',
-    },
+    timeout: 60000,
+    headers: { 'Content-Type': 'application/json', 'X-AZS-Client': 'browser' },
 });
 
-// টোকেন এটাচমেন্ট
-api.interceptors.request.use(
-    (config) => {
-        if (typeof window !== 'undefined') {
-            const token = localStorage.getItem('token') || localStorage.getItem('access_token');
-            if (token) {
-                config.headers.Authorization = `Bearer ${token}`;
-            }
-        }
-        return config;
-    },
-    (error) => Promise.reject(error)
-);
+export async function signOut() {
+    await api.post('/api/v1/auth/logout');
+    localStorage.clear();
+}
 
-// অটোমেটিক ১ বার রিট্রাই (যদি পিক আওয়ারে নেটওয়ার্ক ড্রপ বা স্পাইক হয়)
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const config = error.config;
-        if (!config || config.__isRetryRequest) {
+        if (!config || config.method !== 'get' || config.__isRetryRequest) {
             return Promise.reject(error);
         }
 

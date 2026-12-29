@@ -37,13 +37,9 @@ function LoginContent() {
         password: password,
       });
 
-      const token = res.data.access_token || res.data.token;
-      if (!token) {
-        throw new Error("Authentication token not received.");
-      }
-
-      localStorage.setItem("token", token);
-      localStorage.setItem("access_token", token);
+      localStorage.removeItem("token");
+      localStorage.removeItem("access_token");
+      localStorage.setItem("azs_session", "active");
 
       const userRole = res.data.role || "STUDENT";
       const userEmail = email.trim().toLowerCase();
@@ -58,8 +54,7 @@ function LoginContent() {
       }
 
       if (
-        userRole.toUpperCase() === "ADMIN" ||
-        userEmail === "rabbi@edutrack.com"
+        userRole.toUpperCase() === "ADMIN"
       ) {
         router.replace("/admin");
       } else {

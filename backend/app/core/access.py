@@ -5,14 +5,15 @@ There is no fallback identity: no valid token means no access.
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Depends, Header, HTTPException, status
-from jose import JWTError, jwt
+from fastapi import Request, Depends, Header, HTTPException, status
+import jwt
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dbtypes import naive_utc
-from app.core.config import ADMIN_EMAIL, ALGORITHM, SECRET_KEY
+from app.core.config import ALGORITHM, SECRET_KEY, COOKIE
 from app.core.database import get_db
+from app.core.scope import bind_scope
 from app.models.user import User
 
 EXPIRING_DAYS = 7  # students are warned and flagged when this many days (or fewer) are left
@@ -21,11 +22,8 @@ EXPIRING_DAYS = 7  # students are warned and flagged when this many days (or few
 # ---------- who is the admin ----------
 
 def is_admin_user(user: User) -> bool:
-    return bool(
-        getattr(user, "is_admin", False)
-        or str(getattr(user, "role", "")).upper().endswith("ADMIN")
-        or (user.email or "").strip().lower() == ADMIN_EMAIL
-    )
+    role = getattr(user.role, "value", user.role)
+    return user.is_admin is True or role == "ADMIN"
 
 
 # ---------- subscription state ----------
@@ -70,34 +68,32 @@ async def _user_from_header(authorization: Optional[str], db: AsyncSession) -> U
         raise _unauthorized("Authentication token required.")
     token = authorization.split(" ", 1)[1].strip()
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])  # expiry is enforced
-    except JWTError:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["sub", "exp"]})  # expiry is enforced
+    except jwt.InvalidTokenError:
         raise _unauthorized("Token invalid or expired.")
     email = str(payload.get("sub") or "").strip().lower()
     if not email:
         raise _unauthorized("Invalid token identity.")
+    await bind_scope(db, "identity", email=email)
     res = await db.execute(select(User).where(func.lower(User.email) == email))
     user = res.scalar_one_or_none()
     if user is None or user.is_active is False:
         raise _unauthorized("User account not found.")
+    if payload.get("session") != user.current_session_token:
+        raise _unauthorized("Session expired.")
+    scope = "admin" if is_admin_user(user) else ("subscriber" if has_access(user) else "student")
+    await bind_scope(db, scope, uid=user.id)
     return user
 
 
 async def get_current_user(
+    request: Request,
     authorization: Optional[str] = Header(None),
     db: AsyncSession = Depends(get_db),
 ) -> User:
+    if not authorization and request.cookies.get(COOKIE):
+        authorization = "Bearer " + request.cookies[COOKIE]
     return await _user_from_header(authorization, db)
-
-
-async def get_optional_user(
-    authorization: Optional[str] = Header(None),
-    db: AsyncSession = Depends(get_db),
-) -> Optional[User]:
-    try:
-        return await _user_from_header(authorization, db)
-    except HTTPException:
-        return None
 
 
 async def require_admin(user: User = Depends(get_current_user)) -> User:

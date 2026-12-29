@@ -184,8 +184,8 @@ export default function EduTrackAiChat({
                 ]);
             }
             setIsSidebarOpen(false);
-        } catch (err) {
-            console.error("Failed to load session:", err);
+        } catch {
+            console.error("Failed to load session");
         } finally {
             setIsLoading(false);
         }
@@ -213,8 +213,8 @@ export default function EduTrackAiChat({
             if (currentSessionId === sessionId) {
                 handleNewChat();
             }
-        } catch (err) {
-            console.error("Failed to delete session:", err);
+        } catch {
+            console.error("Failed to delete session");
         }
     };
 

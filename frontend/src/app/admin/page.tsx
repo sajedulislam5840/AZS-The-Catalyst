@@ -1,10 +1,28 @@
 "use client";
 import { signOut } from "@/lib/api";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, FileText, LogOut, Megaphone, RefreshCw, ShieldCheck, Users, Video, Wallet } from "lucide-react";
+import {
+  LayoutDashboard,
+  FileText,
+  LogOut,
+  Megaphone,
+  RefreshCw,
+  Atom,
+  Users,
+  Video,
+  Wallet,
+  Menu,
+  PanelLeft,
+  Search,
+  Bell,
+  X,
+  CalendarDays,
+  ArrowUpRight,
+} from "lucide-react";
 import api from "@/lib/api";
+import "./admin.css";
 import SiteFooter from "@/components/SiteFooter";
 import LecturesTab from "@/components/admin/LecturesTab";
 import MaterialsTab from "@/components/admin/MaterialsTab";
@@ -12,15 +30,15 @@ import NoticesTab from "@/components/admin/NoticesTab";
 import OverviewTab from "@/components/admin/OverviewTab";
 import PaymentsTab from "@/components/admin/PaymentsTab";
 import StudentDrawer from "@/components/admin/StudentDrawer";
-import StudentsTab from "@/components/admin/StudentsTab";
+import StudentsTab, { type Filter } from "@/components/admin/StudentsTab";
 import { errorText, httpStatus } from "@/components/admin/format";
-import type { Lecture, MaterialRow, NoticeRow, Overview, Student, SubStatus } from "@/components/admin/types";
+import type { Lecture, MaterialRow, NoticeRow, Overview, Student } from "@/components/admin/types";
 import { AdminUiProvider, Spinner } from "@/components/admin/ui";
 
 type Tab = "overview" | "students" | "payments" | "lectures" | "materials" | "notices";
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: "overview", label: "Overview", icon: <BarChart3 className="h-4 w-4" /> },
+  { id: "overview", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
   { id: "students", label: "Students", icon: <Users className="h-4 w-4" /> },
   { id: "payments", label: "Payments", icon: <Wallet className="h-4 w-4" /> },
   { id: "lectures", label: "Lectures", icon: <Video className="h-4 w-4" /> },
@@ -75,10 +93,14 @@ function AdminShell() {
   const [ready, setReady] = useState(false);
   const [email, setEmail] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
-  const [filter, setFilter] = useState<SubStatus | "ALL">("ALL");
+  const [filter, setFilter] = useState<Filter>("ALL");
   const [openId, setOpenId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Bumped when a renewal or undo happens, so the Payments tab shows it the next time it opens.
+  const [compact, setCompact] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
   const [paymentsKey, setPaymentsKey] = useState(0);
 
   useEffect(() => {
@@ -108,7 +130,7 @@ function AdminShell() {
         router.replace("/dashboard");
       }
     },
-    [router]
+    [router],
   );
 
   const overview = useAdminData<Overview>("/api/v1/admin/overview", ready, onAuthFail);
@@ -125,7 +147,13 @@ function AdminShell() {
 
   const refreshAll = async () => {
     setRefreshing(true);
-    await Promise.allSettled([overview.reload(), students.reload(), lectures.reload(), materials.reload(), notices.reload()]);
+    await Promise.allSettled([
+      overview.reload(),
+      students.reload(),
+      lectures.reload(),
+      materials.reload(),
+      notices.reload(),
+    ]);
     setPaymentsKey((k) => k + 1);
     setRefreshing(false);
   };
@@ -135,109 +163,268 @@ function AdminShell() {
     router.replace("/login");
   };
 
-  if (!ready) {
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog[open]") && !openId) {
+        e.preventDefault();
+        search.current?.showModal();
+      }
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [openId]);
+
+  if (!ready)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F3F8FC]">
-        <Spinner className="h-6 w-6 text-[#075985]" />
+      <div className="grid min-h-screen place-items-center">
+        <Spinner className="h-6 w-6 text-indigo-600" />
       </div>
     );
-  }
 
-  return (
-    <div className="min-h-screen bg-[#F3F8FC] text-[#0F172A]">
-      <header className="sticky top-0 z-40 border-b border-[#D3E3EF] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#075985] text-white">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-black leading-tight text-[#075985]">AZS Admin</h1>
-            <p className="truncate text-[11px] text-slate-500">{email}</p>
-          </div>
-          <button type="button" onClick={() => void refreshAll()} aria-label="Refresh everything" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100">
-            <RefreshCw className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`} />
-          </button>
-          <button type="button" onClick={logout} aria-label="Log out" className="flex h-11 w-11 items-center justify-center rounded-xl text-[#CC310E] hover:bg-rose-50">
-            <LogOut className="h-5 w-5" />
-          </button>
+  function navigate(id: Tab) {
+    menu.current?.close();
+    search.current?.close();
+    setTab(id);
+    setFilter("ALL");
+    window.scrollTo(0, 0);
+  }
+  function attention() {
+    navigate("overview");
+    requestAnimationFrame(() => document.getElementById("renewals")?.scrollIntoView());
+  }
+  const due = overview.data?.attention.length ?? 0;
+  const term = query.trim().toLowerCase();
+  const matches = (students.data ?? [])
+    .filter((s) => [s.full_name, s.email, s.batch_no].some((field) => field?.toLowerCase().includes(term)))
+    .slice(0, 8);
+  const sections = TABS.filter((t) => t.label.toLowerCase().includes(term));
+  const sidebar = (
+    <>
+      <div className="az-brand">
+        <Atom size={32} strokeWidth={2.3} />
+        <div>
+          <b>AZS</b>
+          <span>The Catalyst</span>
         </div>
-        <nav className="mx-auto max-w-5xl overflow-x-auto px-3" aria-label="Admin sections">
-          <div className="flex min-w-max gap-1 pb-2" role="tablist">
-            {TABS.map((t) => (
+        <button aria-label="Close menu" className="az-mobile az-icon ml-auto" onClick={() => menu.current?.close()}>
+          <X />
+        </button>
+      </div>
+      <nav aria-label="Admin sections">
+        {TABS.map((t, i) => (
+          <React.Fragment key={t.id}>
+            {(i === 0 || i === 3) && <p>{i ? "Academics" : "Management"}</p>}
+            <button
+              title={t.label}
+              aria-label={t.label}
+              aria-current={tab === t.id ? "page" : undefined}
+              onClick={() => navigate(t.id)}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          </React.Fragment>
+        ))}
+      </nav>
+      <button className="az-logout" onClick={logout} title="Log out" aria-label="Log out">
+        <LogOut size={18} />
+        <span>Log out</span>
+      </button>
+    </>
+  );
+  return (
+    <div className={"az-admin" + (compact ? " az-compact" : "")}>
+      <aside className="az-side az-desktop">{sidebar}</aside>
+      <dialog
+        aria-label="Navigation"
+        className="az-drawer"
+        ref={menu}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) menu.current?.close();
+        }}
+      >
+        <div className="az-side">{sidebar}</div>
+      </dialog>
+      <dialog
+        ref={search}
+        aria-label="Search admin"
+        className="az-search"
+        onClose={() => setQuery("")}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) search.current?.close();
+        }}
+      >
+        <div>
+          <div className="az-search-field">
+            <Search size={19} />
+            <input
+              aria-label="Find students or sections"
+              placeholder="Search students or sections"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button aria-label="Close search" className="az-icon" onClick={() => search.current?.close()}>
+              <X />
+            </button>
+          </div>
+          {sections.map((t) => (
+            <button key={t.id} onClick={() => navigate(t.id)}>
+              {t.icon} {t.label}
+              <ArrowUpRight size={16} className="ml-auto" />
+            </button>
+          ))}
+          {term &&
+            matches.map((s) => (
               <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors ${
-                  tab === t.id ? "bg-[#075985] text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
+                key={s.id}
+                onClick={() => {
+                  search.current?.close();
+                  setOpenId(s.id);
+                }}
               >
-                {t.icon} {t.label}
+                <Users size={17} />
+                <span className="truncate">
+                  {s.full_name}
+                  <small className="block truncate">{s.email}</small>
+                </span>
               </button>
             ))}
+          {term && !matches.length && !sections.length && <p className="p-5 text-sm">No matches found.</p>}
+        </div>
+      </dialog>
+      <div className="az-work">
+        <header className="az-top">
+          <button
+            type="button"
+            className="az-icon az-mobile"
+            aria-label="Open menu"
+            onClick={() => menu.current?.showModal()}
+          >
+            <Menu />
+          </button>
+          <button
+            className="az-icon az-desktop"
+            aria-label="Toggle sidebar"
+            aria-expanded={!compact}
+            onClick={() => setCompact(!compact)}
+          >
+            <PanelLeft />
+          </button>
+          <strong className="az-mobile">AZS</strong>
+          <button className="az-find" aria-label="Search students and sections" onClick={() => search.current?.showModal()}>
+            <Search size={17} />
+            <span>Search students or sections</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <div className="az-tools">
+            <button
+              className="az-icon"
+              onClick={refreshAll}
+              disabled={refreshing}
+              aria-label="Refresh everything"
+              title="Refresh everything"
+            >
+              <RefreshCw className={refreshing ? "animate-spin" : ""} />
+            </button>
+            <button
+              className="az-icon relative"
+              onClick={attention}
+              disabled={!overview.data}
+              aria-label="View students needing attention"
+              title={due + " students need attention"}
+            >
+              <Bell />
+              {due > 0 && <i />}
+            </button>
+            <div className="az-account" title={email}>
+              <b>{email.slice(0, 2).toUpperCase()}</b>
+              <div>
+                Administrator<small>{email}</small>
+              </div>
+            </div>
           </div>
-        </nav>
-      </header>
+        </header>
+        <main className="az-content" data-section={tab}>
+          <div className="az-heading">
+            <h1>{tab === "overview" ? "Dashboard" : TABS.find((t) => t.id === tab)?.label}</h1>
+            <span>
+              <CalendarDays size={16} />
+              {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+            </span>
+          </div>
+          {tab === "overview" && (
+            <OverviewTab
+              data={overview.data}
+              students={students.data}
+              loading={overview.loading}
+              error={overview.error}
+              onRetry={overview.retry}
+              onOpenStudent={setOpenId}
+              onFilter={(f) => {
+                setFilter(f);
+                setTab("students");
+                window.scrollTo(0, 0);
+              }}
+              onTab={navigate}
+            />
+          )}
+          {tab === "students" && (
+            <StudentsTab
+              students={students.data ?? []}
+              loading={students.loading}
+              error={students.error}
+              filter={filter}
+              onFilter={setFilter}
+              onOpen={setOpenId}
+              onChanged={studentsChanged}
+              onRetry={students.retry}
+            />
+          )}
+          {tab === "payments" && <PaymentsTab key={paymentsKey} onOpenStudent={setOpenId} />}
+          {tab === "lectures" && (
+            <LecturesTab
+              lectures={lectures.data ?? []}
+              loading={lectures.loading}
+              error={lectures.error}
+              onChanged={() => {
+                void lectures.reload();
+                void overview.reload();
+              }}
+              onRetry={lectures.retry}
+            />
+          )}
+          {tab === "materials" && (
+            <MaterialsTab
+              materials={materials.data ?? []}
+              loading={materials.loading}
+              error={materials.error}
+              onChanged={() => {
+                void materials.reload();
+                void overview.reload();
+              }}
+              onRetry={materials.retry}
+            />
+          )}
+          {tab === "notices" && (
+            <NoticesTab
+              notices={notices.data ?? []}
+              loading={notices.loading}
+              error={notices.error}
+              onChanged={() => void notices.reload()}
+              onRetry={notices.retry}
+            />
+          )}
+        </main>
 
-      <main className="mx-auto max-w-5xl px-4 py-5">
-        {tab === "overview" && (
-          <OverviewTab
-            data={overview.data}
-            loading={overview.loading}
-            error={overview.error}
-            onRetry={overview.retry}
-            onOpenStudent={setOpenId}
-            onFilter={(f) => {
-              setFilter(f);
-              setTab("students");
-            }}
-            onTab={setTab}
-          />
-        )}
-        {tab === "students" && (
-          <StudentsTab
-            students={students.data ?? []}
-            loading={students.loading}
-            error={students.error}
-            filter={filter}
-            onFilter={setFilter}
-            onOpen={setOpenId}
-            onChanged={studentsChanged}
-            onRetry={students.retry}
-          />
-        )}
-        {tab === "payments" && <PaymentsTab key={paymentsKey} onOpenStudent={setOpenId} />}
-        {tab === "lectures" && (
-          <LecturesTab
-            lectures={lectures.data ?? []}
-            loading={lectures.loading}
-            error={lectures.error}
-            onChanged={() => {
-              void lectures.reload();
-              void overview.reload();
-            }}
-            onRetry={lectures.retry}
-          />
-        )}
-        {tab === "materials" && (
-          <MaterialsTab
-            materials={materials.data ?? []}
-            loading={materials.loading}
-            error={materials.error}
-            onChanged={() => {
-              void materials.reload();
-              void overview.reload();
-            }}
-            onRetry={materials.retry}
-          />
-        )}
-        {tab === "notices" && <NoticesTab notices={notices.data ?? []} loading={notices.loading} error={notices.error} onChanged={() => void notices.reload()} onRetry={notices.retry} />}
-      </main>
-
-      <StudentDrawer key={openId ?? "none"} studentId={openId} onClose={() => setOpenId(null)} onChanged={studentsChanged} />
-      <SiteFooter />
+        <StudentDrawer
+          key={openId ?? "none"}
+          studentId={openId}
+          onClose={() => setOpenId(null)}
+          onChanged={studentsChanged}
+        />
+        <SiteFooter />
+      </div>
     </div>
   );
 }

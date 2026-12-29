@@ -2,10 +2,10 @@ import { isAxiosError } from "axios";
 import type { SubStatus } from "./types";
 
 export const STATUS_META: Record<SubStatus, { label: string; hint: string; bar: string; pill: string }> = {
-  active: { label: "Active", hint: "Paid, more than 7 days left", bar: "#0369A1", pill: "bg-sky-50 text-sky-800 border-sky-200" },
-  expiring: { label: "Expiring", hint: "7 days or fewer left", bar: "#F59E0B", pill: "bg-amber-50 text-amber-800 border-amber-200" },
-  expired: { label: "Expired", hint: "Paid before, now locked", bar: "#CC310E", pill: "bg-rose-50 text-[#CC310E] border-rose-200" },
-  pending: { label: "Not paid", hint: "Never paid, locked", bar: "#94A3B8", pill: "bg-slate-100 text-slate-600 border-slate-200" },
+  active: { label: "Active", hint: "Paid, more than 7 days left", bar: "#6456ed", pill: "bg-sky-50 text-sky-800 border-sky-200" },
+  expiring: { label: "Expiring", hint: "7 days or fewer left", bar: "#12ad89", pill: "bg-amber-50 text-amber-800 border-amber-200" },
+  expired: { label: "Expired", hint: "Paid before, now locked", bar: "#f67550", pill: "bg-rose-50 text-[#CC310E] border-rose-200" },
+  pending: { label: "Not paid", hint: "Never paid, locked", bar: "#a9b6cd", pill: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
 export const SUBJECT_COLOR: Record<string, string> = {

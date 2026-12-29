@@ -1,40 +1,26 @@
-"""Settings that decide who is trusted. Read from the environment, never hard-coded.
-
-SECRET_KEY    Signs login tokens. Set it on Render to a long random string.
-              If it is missing, a key is derived from DATABASE_URL (a secret that is not in the repo),
-              so tokens are still unforgeable and survive restarts. A warning is logged.
-ADMIN_EMAIL   The one admin account (default rabbi@edutrack.com).
-"""
+"""Server-only settings. External databases require an independent signing secret."""
 import hashlib
-import logging
 import os
 import secrets
 
-log = logging.getLogger("azs.config")
-
 ALGORITHM = "HS256"
-ADMIN_EMAIL = (os.getenv("ADMIN_EMAIL") or "rabbi@edutrack.com").strip().lower()
-
-# Values that were once published in the public repository. They must never be trusted.
-_PUBLISHED_KEYS = {
-    "edutrack-super-secret-jwt-key-2025",
-    "edutrack_academic_secret_jwt_key_2026",
-}
-
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+LOCAL = os.getenv("DATABASE_URL", "").startswith("sqlite+aiosqlite:") and not os.getenv("RENDER") and os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "")).lower() != "production"
+ORIGINS = [s.strip().rstrip("/") for s in os.getenv("ALLOWED_ORIGINS", "https://azs-the-catalyst.vercel.app").split(",") if s.strip()]
+if LOCAL:
+    ORIGINS.extend(f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (3000, 3017))
+if "*" in ORIGINS:
+    raise RuntimeError("Set explicit ALLOWED_ORIGINS")
 
 def _load_secret_key() -> str:
-    key = (os.getenv("SECRET_KEY") or "").strip()
-    if key and key not in _PUBLISHED_KEYS and len(key) >= 16:
+    key = os.getenv("SECRET_KEY", "").strip()
+    if len(key) >= 32 and hashlib.sha256(key.encode()).hexdigest() not in RETIRED:
         return key
+    if LOCAL and os.getenv("DATABASE_URL", "").startswith("sqlite+aiosqlite:"):
+        return secrets.token_hex(32)
+    raise RuntimeError("Set an independent random SECRET_KEY of at least 32 characters")
 
-    reason = "is not set" if not key else "is a value that was published in the repository, or is too short"
-    db_url = (os.getenv("DATABASE_URL") or "").strip()
-    if db_url:
-        log.warning("SECRET_KEY %s. Using a key derived from DATABASE_URL. Set SECRET_KEY on Render.", reason)
-        return hashlib.sha256(("azs-jwt-v1|" + db_url).encode("utf-8")).hexdigest()
-
-    log.warning("SECRET_KEY %s and DATABASE_URL is empty. Using a random key; logins reset on every restart.", reason)
-    return secrets.token_hex(32)
-
-
+RETIRED = ('1bfc90ce43a71bfd79621135b6cf2c73bc3792f871c4217fa31bea081bd3b877', '1be523df3f7c4b20293371f02f2ca824b9c9c66aea1b3b8536f670415af1fc9f')
 SECRET_KEY = _load_secret_key()
+
+COOKIE = "azs_local" if LOCAL else "__Host-azs"

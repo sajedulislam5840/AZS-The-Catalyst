@@ -1,13 +1,14 @@
+import logging
 import uuid
 from datetime import datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.access import get_optional_user, require_subscriber
+from app.core.access import get_current_user, require_subscriber
 from app.core.database import get_db
 from app.models.academic import Material, VideoLecture
 from app.models.chat import ChatMessage, ChatSession
@@ -18,13 +19,13 @@ router = APIRouter(prefix="/ai", tags=["AI Tutor & Guide"])
 
 
 # --- Pydantic Request / Response Schemas ---
-class HistoryMessage(BaseModel):
+class HistoryMessage(BaseModel, extra="forbid"):
     role: str
     content: str
 
 
-class ChatRequest(BaseModel):
-    prompt: str
+class ChatRequest(BaseModel, extra="forbid"):
+    prompt: str = Field(max_length=50000)
     session_id: Optional[str] = None
     model: Optional[str] = "deepseek"  # "deepseek" (deep) | "groq" (fast)
     history: Optional[List[HistoryMessage]] = None  # kept for old clients; history now comes from the database
@@ -71,7 +72,7 @@ class SessionDetailOut(BaseModel):
         from_attributes = True
 
 
-class CreateSessionRequest(BaseModel):
+class CreateSessionRequest(BaseModel, extra="forbid"):
     title: Optional[str] = "New Conversation"
     model: Optional[str] = "deepseek"
 
@@ -95,12 +96,10 @@ async def _owned_session(db: AsyncSession, session_id: str, user: User) -> ChatS
 # --- 1. SESSION MANAGEMENT (CHAT RETRACKING) ---
 @router.get("/sessions", response_model=List[SessionOut])
 async def list_chat_sessions(
-    user: Optional[User] = Depends(get_optional_user),
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Past chat sessions so students can retrack their study history."""
-    if not user:
-        return []
 
     res = await db.execute(
         select(ChatSession).where(ChatSession.user_id == user.id).order_by(desc(ChatSession.updated_at))
@@ -203,14 +202,14 @@ async def _platform_context(db: AsyncSession) -> tuple:
     """A short list of the site's lectures and sheets so the tutor can point students to them."""
     try:
         v_res = await db.execute(
-            select(VideoLecture.lecture_no, VideoLecture.topic, VideoLecture.chapter, VideoLecture.subject).limit(25)
+            select(VideoLecture.lecture_no, VideoLecture.topic, VideoLecture.chapter, VideoLecture.subject).where(VideoLecture.is_published.is_(True)).limit(25)
         )
-        m_res = await db.execute(select(Material.title, Material.chapter, Material.subject).limit(25))
+        m_res = await db.execute(select(Material.title, Material.chapter, Material.subject).where(Material.is_published.is_(True)).limit(25))
         videos = "\n".join(f"- Lec {v[0]}: {v[1]} ({v[2]}, {v[3]})" for v in v_res.all())
         sheets = "\n".join(f"- {m[0]} ({m[1]}, {m[2]})" for m in m_res.all())
         return videos, sheets
-    except Exception as exc:  # the tutor still works without the catalogue
-        print(f"[AI tutor] could not load lectures/sheets: {exc}")
+    except Exception:  # the tutor still works without the catalogue
+        logging.getLogger("azs.ai").warning("Could not load teaching materials")
         return "", ""
 
 

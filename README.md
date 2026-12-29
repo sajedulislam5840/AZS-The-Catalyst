@@ -155,11 +155,11 @@ Each part of the backend has one job. Nothing here acts on its own: everything r
 
 ## Security, in plain words
 
-- The admin is one account: the email in `ADMIN_EMAIL`, an admin flag, or an admin role. Every admin route checks it on the server.
+- The API checks the stored admin flag or role on each admin request.
 - Lectures, sheets and the AI tutor require an active subscription, checked on the server for every request.
 - Tokens expire. The signing key comes from `SECRET_KEY`; a key that is too short or that is a known published default is refused.
-- Ten wrong passwords in ten minutes pauses logins for that email and address.
-- Server errors return a generic message to the caller and keep the detail in the server log.
+- Ten wrong passwords in ten minutes pause logins for that account on the current worker.
+- Unexpected errors return a generic message. Application logs omit request bodies and tokens.
 - Dates are normalised to UTC when they are read from the database, so the app behaves the same whichever timestamp type a column uses.
 
 ---
@@ -170,7 +170,7 @@ Each part of the backend has one job. Nothing here acts on its own: everything r
 |---|---|
 | **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, Three.js with React Three Fiber on the landing page, lucide-react icons |
 | **AI answers** | react-markdown with KaTeX for maths and tables |
-| **Backend** | FastAPI, async SQLAlchemy 2, asyncpg, Pydantic 2, python-jose (JWT), passlib with bcrypt |
+| **Backend** | FastAPI, async SQLAlchemy 2, asyncpg, Pydantic 2, PyJWT, passlib with bcrypt |
 | **Database** | PostgreSQL (Neon) |
 | **AI** | Groq's OpenAI-compatible API, with models you can change by environment variable |
 | **Hosting** | Vercel for the frontend, Render for the backend |
@@ -215,20 +215,20 @@ You need Node.js 20 or newer, Python 3.11 or newer, and a PostgreSQL database th
 cd backend
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 cp ../.env.example ../.env           # then edit ../.env (see the table below)
 uvicorn app.main:app --reload --port 8000 --env-file ../.env
 ```
 
-The tables are created on the first start.
+SQLite creates its local tables on startup. PostgreSQL requires the migration and role setup in [Security rollout](docs/security-rollout.md) before startup.
 
 **2. Frontend**
 
 ```bash
 cd frontend
 npm install
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
+echo "AZS_API_ORIGIN=http://localhost:8000" > .env.local
 npm run dev
 ```
 
@@ -236,19 +236,19 @@ Open <http://localhost:3000>.
 
 **3. Make yourself the admin**
 
-Register on the sign-up page with the email you set as `ADMIN_EMAIL` (the default is `rabbi@edutrack.com`). That account opens the admin panel at `/admin`. Every other account is a student and starts locked until you record a payment.
+For local SQLite development, register the example.com account configured in ADMIN_EMAIL. For PostgreSQL, a trusted database operator must assign the admin role to an independently verified account before cutover.
 
 ### Settings
 
 | Variable | Needed | What it does |
 |---|---|---|
 | `DATABASE_URL` | yes | PostgreSQL connection string. `postgresql://` is converted to the asyncpg form for you. |
-| `SECRET_KEY` | yes in production | Long random string that signs login tokens. If it is missing, a key is derived from `DATABASE_URL` so sessions survive restarts, which is safe enough for development only. |
-| `ADMIN_EMAIL` | no | The one admin address. Default `rabbi@edutrack.com`. |
+| `SECRET_KEY` | yes in production | Independent signing secret of at least 32 random bytes. |
+| `ADMIN_EMAIL` | no | Reserved registration address on PostgreSQL. Setting this alone grants no production access. |
 | `GROQ_API_KEY` | for the AI tutor | API key from the provider. `AI_API_KEY` also works. |
 | `AI_MODEL_DEEP`, `AI_MODEL_FAST` | no | Models behind the deep and fast buttons. |
 | `AI_API_URL` | no | Another OpenAI-compatible chat endpoint. |
-| `NEXT_PUBLIC_API_URL` | frontend | Where the backend lives. |
+| `AZS_API_ORIGIN` | frontend | Where the backend lives. |
 
 ### Run the tests
 
@@ -266,7 +266,7 @@ The tests run on SQLite. A few behaviours, such as timezone-aware timestamps, on
 
 | Part | Service | Notes |
 |---|---|---|
-| Frontend | Vercel | Set `NEXT_PUBLIC_API_URL` to the backend address. |
+| Frontend | Vercel | Set `AZS_API_ORIGIN` to the backend address. |
 | Backend | Render | Set `DATABASE_URL`, `SECRET_KEY`, `ADMIN_EMAIL` and `GROQ_API_KEY`. On the free plan the service sleeps when idle, so the first request after a quiet period can take a minute. |
 | Database | Neon | The free tier is enough for a pilot. |
 

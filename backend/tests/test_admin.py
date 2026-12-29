@@ -50,16 +50,14 @@ def run(coro):
 def test_secret_key_never_uses_published_or_missing_value(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@host/db")
     monkeypatch.delenv("SECRET_KEY", raising=False)
-    derived = config._load_secret_key()
-    assert derived not in config._PUBLISHED_KEYS and len(derived) == 64
-    assert config._load_secret_key() == derived  # stable across restarts
-
-    monkeypatch.setenv("SECRET_KEY", "edutrack-super-secret-jwt-key-2025")  # the one in the public repo
-    assert config._load_secret_key() == derived
+    with pytest.raises(RuntimeError):
+        config._load_secret_key()
     monkeypatch.setenv("SECRET_KEY", "short")
-    assert config._load_secret_key() == derived
-    monkeypatch.setenv("SECRET_KEY", "a-long-random-secret-from-render")
-    assert config._load_secret_key() == "a-long-random-secret-from-render"
+    with pytest.raises(RuntimeError):
+        config._load_secret_key()
+    key = uuid.uuid4().hex + uuid.uuid4().hex
+    monkeypatch.setenv("SECRET_KEY", key)
+    assert config._load_secret_key() == key
 
 
 @pytest.mark.parametrize(
@@ -255,7 +253,7 @@ def test_every_admin_route_refuses_strangers_even_when_the_admin_exists(env):
 
 
 def test_token_signed_with_a_guessable_key_is_refused(env):
-    from jose import jwt
+    import jwt
 
     env.seed(make_admin())
     forged = jwt.encode({"sub": ADMIN}, "edutrack-super-secret-jwt-key-2025", algorithm="HS256")  # key from the public repo
@@ -286,7 +284,7 @@ def test_file_upload_is_closed(env):
 def test_content_is_locked_until_the_subscription_runs(env):
     env.seed(
         make_admin(),
-        student("paid@x.com", end=NOW + timedelta(days=30)),
+        student("paid@x.com", end=datetime.utcnow() + timedelta(days=30)),
         student("late@x.com", end=datetime.utcnow() - timedelta(days=2), approved=True),
         student("new@x.com"),
         VideoLecture(lecture_no=1, topic="Motion", chapter="Ch1", subject=SubjectEnum.PHYSICS, youtube_url=YT, is_published=True),

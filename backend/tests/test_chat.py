@@ -215,7 +215,7 @@ def test_chat_requires_login(env):
     client, _, _, calls, _, _ = env
     assert chat(client, {}).status_code == 401
     assert client.post("/api/v1/ai/sessions", json={}).status_code == 401
-    assert client.get("/api/v1/ai/sessions").json() == []  # listing stays quiet for guests
+    assert client.get("/api/v1/ai/sessions").status_code == 401
     assert calls == []
 
 

@@ -11,12 +11,13 @@ if DATABASE_URL.startswith("postgresql://"):
 # Neon-এর সাথে SSL এবং asyncpg অপ্টিমাইজেশন
 engine = create_async_engine(
     DATABASE_URL,
-    pool_size=15,          # Neon Free Tier-এর সাথে সামঞ্জস্যপূর্ণ মূল পুল সাইজ
-    max_overflow=10,       # পিক টাইমে অতিরিক্ত ১০টি কানেকশন সামলাবে
+    pool_size=5,          # Neon Free Tier-এর সাথে সামঞ্জস্যপূর্ণ মূল পুল সাইজ
+    max_overflow=5,
     pool_timeout=30,       # লাইনে কানেকশন পেতে সর্বোচ্চ ৩০ সেকেন্ড অপেক্ষা করবে
     pool_recycle=300,      # প্রতি ৫ মিনিটে কানেকশন রিফ্রেশ করবে (Dead connection আটকায়)
+    hide_parameters=True,
     pool_pre_ping=True,    # ড্রপ হওয়া কানেকশনে কুয়েরি পাঠানো আটকাবে
-    connect_args={
+    connect_args={} if DATABASE_URL.startswith("sqlite+aiosqlite:") else {
         "ssl": "require",
         "command_timeout": 60,
     }

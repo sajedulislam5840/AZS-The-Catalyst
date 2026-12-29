@@ -11,6 +11,14 @@ class Throttle:
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
 
     def _trim(self, key: str, now: float) -> Deque[float]:
+        if key not in self._hits and len(self._hits) >= 10000:
+            self._hits = defaultdict(deque, {
+                k: hits for k, hits in self._hits.items()
+                if hits and now - hits[-1] <= self.window
+            })
+            if len(self._hits) >= 10000:
+                from fastapi import HTTPException
+                raise HTTPException(429, "Please try again later.")
         q = self._hits[key]
         while q and now - q[0] > self.window:
             q.popleft()
@@ -33,3 +41,10 @@ class Throttle:
             self._hits.clear()
         else:
             self._hits.pop(key, None)
+
+    def consume(self, key: str) -> None:
+        from fastapi import HTTPException
+        wait = self.wait_seconds(key)
+        if wait:
+            raise HTTPException(429, "Please try again later.", headers={"Retry-After": str(wait)})
+        self.record(key)
